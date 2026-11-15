@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { onScrollFrame } from '../lib/scroll';
 
 const SECTIONS = [
   { id: 'writing', ix: '01', label: 'WRITING', cn: '写作' },
@@ -9,24 +10,31 @@ const SECTIONS = [
   { id: 'subscribe', ix: '06', label: 'SUBSCRIBE', cn: '订阅' },
 ];
 
-/** 主刻度：0 / 25 / 50 / 75 / 100 */
-const MAJORS = [0, 25, 50, 75, 100];
+/** 主刻度：只在 25 / 50 / 75 标数字，两端仅留刻度线 */
+const MAJORS = [
+  { p: 0, edge: 'start' },
+  { p: 25 },
+  { p: 50 },
+  { p: 75 },
+  { p: 100, edge: 'end' },
+];
 
 /**
  * 蓝图刻度尺（游标卡尺版）：
- * 右侧竖向轴线 + 三档数字主刻度 + 空心方框游标（向内容侧伸出测量臂）。
+ * 右侧竖向轴线 + 三档数字主刻度 + 空心方框游标（向阅读区伸出测量臂）。
  * 六个章节标签常驻显示并可点击跳转。
  * 数值与位置直接写入 DOM，避免每帧触发 React 渲染。
  */
 export default function ScrollRail() {
   const cursorRef = useRef<HTMLSpanElement>(null);
+  const fillRef = useRef<HTMLSpanElement>(null);
   const pctRef = useRef<HTMLSpanElement>(null);
   const btnsRef = useRef<Array<HTMLButtonElement | null>>([]);
 
   useEffect(() => {
-    let frame = 0;
     let layFrame = 0;
     let activeId = '';
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 
@@ -54,24 +62,39 @@ export default function ScrollRail() {
     };
 
     const update = () => {
-      frame = 0;
       const doc = document.documentElement;
       const max = doc.scrollHeight - window.innerHeight;
       const y = window.scrollY;
       const pct = max > 0 ? clamp01(y / max) : 0;
 
       if (cursorRef.current) cursorRef.current.style.top = `${(pct * 100).toFixed(2)}%`;
-      if (pctRef.current) {
-        pctRef.current.textContent = String(Math.round(pct * 100)).padStart(3, '0');
+      if (fillRef.current) fillRef.current.style.height = `${(pct * 100).toFixed(2)}%`;
+
+      const el = pctRef.current;
+      if (el) {
+        const txt = String(Math.round(pct * 100)).padStart(3, '0');
+        if (el.textContent !== txt) {
+          el.textContent = txt;
+          if (!still && el.animate && el.getAnimations().length === 0) {
+            // 数字换位时的微跳，不做滚筒
+            el.animate(
+              [
+                { transform: 'translateY(2px)', opacity: 0.55 },
+                { transform: 'translateY(0)', opacity: 1 },
+              ],
+              { duration: 170, easing: 'cubic-bezier(.2,.9,.2,1)' }
+            );
+          }
+        }
       }
 
       // 当前章节：取最后一个越过视口 42% 位置的 section
       const line = y + window.innerHeight * 0.42;
       let cur = SECTIONS[0];
       for (const s of SECTIONS) {
-        const el = document.getElementById(s.id);
-        if (!el) continue;
-        if (el.getBoundingClientRect().top + y <= line) cur = s;
+        const node = document.getElementById(s.id);
+        if (!node) continue;
+        if (node.getBoundingClientRect().top + y <= line) cur = s;
       }
       if (cur.id !== activeId) {
         activeId = cur.id;
@@ -86,15 +109,9 @@ export default function ScrollRail() {
       }
     };
 
-    const onScroll = () => {
-      if (frame) return;
-      frame = requestAnimationFrame(update);
-    };
-
+    const offScroll = onScrollFrame(update);
     update();
     layout();
-    window.addEventListener('scroll', onScroll, { passive: true });
-    window.addEventListener('resize', requestLayout);
     window.addEventListener('load', requestLayout);
 
     // 图片/字体加载会改变文档高度，需要重新映射标签位置
@@ -102,11 +119,9 @@ export default function ScrollRail() {
     ro?.observe(document.body);
 
     return () => {
-      window.removeEventListener('scroll', onScroll);
-      window.removeEventListener('resize', requestLayout);
+      offScroll();
       window.removeEventListener('load', requestLayout);
       ro?.disconnect();
-      if (frame) cancelAnimationFrame(frame);
       if (layFrame) cancelAnimationFrame(layFrame);
     };
   }, []);
@@ -128,15 +143,17 @@ export default function ScrollRail() {
       <div className="rail-track">
         <span className="rail-axis" aria-hidden="true" />
         <span className="rail-ticks" aria-hidden="true" />
+        <span className="rail-fill" ref={fillRef} aria-hidden="true" />
 
-        {MAJORS.map((p) => (
+        {MAJORS.map((m) => (
           <span
-            className="rail-major"
-            style={{ top: `${p}%` }}
+            className={`rail-major${m.edge ? ' is-edge' : ''}`}
+            data-edge={m.edge}
+            style={{ top: `${m.p}%` }}
             aria-hidden="true"
-            key={p}
+            key={m.p}
           >
-            <b>{String(p).padStart(3, '0')}</b>
+            {!m.edge && <b>{String(m.p).padStart(2, '0')}</b>}
             <i />
           </span>
         ))}

@@ -1611,6 +1611,10 @@
 .sec-title--motion {
   perspective: 900px;
 }
+.sec-title--motion .st-line {
+  /* 入屏对焦：由组件按滚动进度写入 --tb */
+  filter: blur(var(--tb, 0px));
+}
 .st-line {
   display: inline-flex;
   flex-wrap: wrap;
@@ -1636,6 +1640,7 @@
 
 /* ---------- 蓝图刻度尺 · 游标卡尺（右侧滚动仪表） ---------- */
 .rail {
+  --rail-inset: 0px;
   position: fixed;
   right: 12px;
   top: calc(var(--nav-h) + 26px);
@@ -1654,6 +1659,7 @@
   display: inline-flex;
   align-items: baseline;
   gap: 2px;
+  margin-right: var(--rail-inset);
   color: var(--accent);
   letter-spacing: 0.1em;
 }
@@ -1661,6 +1667,7 @@
   font-size: 11px;
   font-weight: 500;
   line-height: 1;
+  font-variant-numeric: tabular-nums;
 }
 .rail-pct span {
   font-size: 8px;
@@ -1675,7 +1682,7 @@
   position: absolute;
   top: 0;
   bottom: 0;
-  right: 0;
+  right: var(--rail-inset);
   width: 1px;
   background: var(--muted-2);
   opacity: 0.45;
@@ -1685,7 +1692,7 @@
   position: absolute;
   top: 0;
   bottom: 0;
-  right: 0;
+  right: var(--rail-inset);
   width: 7px;
   background-image: repeating-linear-gradient(
     to bottom,
@@ -1696,22 +1703,29 @@
   );
   opacity: 0.5;
 }
-/* 主刻度：0 / 25 / 50 / 75 / 100，数字在刻度左侧 */
+/* 主刻度：只有 25 / 50 / 75 标数字，两端仅留刻度线 */
 .rail-major {
   position: absolute;
-  right: 0;
+  right: var(--rail-inset);
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   transform: translateY(-50%);
   white-space: nowrap;
+}
+.rail-major.is-edge[data-edge='start'] {
+  transform: none;
+}
+.rail-major.is-edge[data-edge='end'] {
+  transform: translateY(-100%);
 }
 .rail-major b {
   font-size: 7.5px;
   font-weight: 500;
   line-height: 1;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.06em;
   color: var(--muted-2);
+  font-variant-numeric: tabular-nums;
 }
 .rail-major i {
   display: block;
@@ -1720,10 +1734,10 @@
   background: var(--ink);
   opacity: 0.35;
 }
-/* 游标：空心方框 + 向内容侧伸出的测量臂 */
+/* 游标：空心方框 + 向阅读区伸出的测量臂 */
 .rail-cursor {
   position: absolute;
-  right: 0;
+  right: var(--rail-inset);
   top: 0;
   width: 0;
   height: 0;
@@ -1741,16 +1755,32 @@
   position: absolute;
   right: 3px;
   top: 0;
-  width: 26px;
+  width: 28px;
   height: 1px;
   background: var(--accent);
   opacity: 0.85;
 }
-/* 章节标签：六个常驻，可点击跳转 */
+/* 已读进度：沿轴线覆写的 1px 蓝线，高度由脚本写入 */
+.rail-fill {
+  position: absolute;
+  top: 0;
+  right: var(--rail-inset);
+  width: 1px;
+  height: 0;
+  background: var(--accent);
+  opacity: 0.85;
+}
+/* 章节标签：六个常驻，可点击跳转；整体弱化，悬停/聚焦时提亮 */
 .rail-secs {
   position: absolute;
   inset: 0;
   pointer-events: none;
+  opacity: 0.55;
+  transition: opacity 0.18s var(--ease);
+}
+.rail-secs:hover,
+.rail-secs:focus-within {
+  opacity: 1;
 }
 .rail-sec {
   position: absolute;
@@ -1768,7 +1798,7 @@
   text-transform: uppercase;
   white-space: nowrap;
   color: var(--muted-2);
-  opacity: 0.45;
+  opacity: 0.35;
   cursor: pointer;
   pointer-events: auto;
   transform: translateY(-50%);
@@ -1784,6 +1814,7 @@
 }
 .rail-sec.is-active b {
   color: var(--accent);
+  font-weight: 700;
 }
 .rail-sec:hover,
 .rail-sec:focus-visible {
@@ -1796,16 +1827,22 @@
   text-underline-offset: 3px;
 }
 
-/* 窄桌面：章节标签改为竖排，收进右侧留白，避免压到正文 */
+/* 窄桌面：标签改竖排收进右侧留白，轨道整体右移，保证数字仍可见 */
 @media (max-width: 1499px) {
   .rail {
-    width: 44px;
+    --rail-inset: 12px;
+    right: 0;
+    width: 56px;
   }
   .rail-major b {
-    display: none;
+    font-size: 7px;
+    letter-spacing: 0;
+  }
+  .rail-major {
+    gap: 4px;
   }
   .rail-sec {
-    right: 16px;
+    right: 46px;
     display: inline-block;
     writing-mode: vertical-rl;
     text-orientation: mixed;
@@ -1816,9 +1853,26 @@
   }
 }
 
+@media (max-width: 1099px) {
+  /* 右侧留白不足：收起主刻度数字，只保留刻度线 + 竖排章节标签 */
+  .rail {
+    --rail-inset: 4px;
+    width: 40px;
+  }
+  .rail-major b {
+    display: none;
+  }
+  .rail-sec {
+    right: 26px;
+  }
+}
+
 @media (max-width: 900px) {
   .rail {
     display: none;
+  }
+  .sec-title--motion .st-line {
+    filter: none;
   }
 }
 
@@ -1828,13 +1882,13 @@
   left: 0;
   right: 0;
   bottom: 0;
-  height: 84px;
+  height: 88px;
   z-index: 25;
   pointer-events: none;
   background: linear-gradient(
     to top,
-    var(--paper) 0%,
-    rgba(251, 251, 248, 0.72) 34%,
+    #fbfbf8 0%,
+    rgba(251, 251, 248, 0.85) 35%,
     rgba(251, 251, 248, 0) 100%
   );
 }

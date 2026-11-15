@@ -1,10 +1,12 @@
 import { useEffect, useRef } from 'react';
 import type { CSSProperties } from 'react';
+import { onScrollFrame } from '../lib/scroll';
 
 /**
  * 滚动驱动的标题字母归位：
  * 字母初始沿两侧竖直散开并带旋转，随滚动进度逐个回到横排。
- * 只动 transform / opacity，prefers-reduced-motion 下直接归位。
+ * 同时整行做 blur(5px) → 0 的入屏对焦。
+ * 只动 transform / opacity / filter，prefers-reduced-motion 下直接归位。
  */
 export default function ScrollTitle({ text, cn }: { text: string; cn?: string }) {
   const rootRef = useRef<HTMLDivElement>(null);
@@ -17,17 +19,18 @@ export default function ScrollTitle({ text, cn }: { text: string; cn?: string })
 
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       chars.forEach((c) => c.style.setProperty('--lp', '1'));
+      root.style.setProperty('--tb', '0px');
       return;
     }
 
-    let frame = 0;
     const update = () => {
-      frame = 0;
       const rect = root.getBoundingClientRect();
       const vh = window.innerHeight;
       const start = vh * 0.92;
       const end = vh * 0.4;
       const p = Math.min(1, Math.max(0, (start - rect.top) / (start - end)));
+      root.style.setProperty('--tb', `${((1 - p) * 5).toFixed(2)}px`);
+
       const span = 2.4;
       const total = chars.length + span;
       chars.forEach((c, i) => {
@@ -35,19 +38,10 @@ export default function ScrollTitle({ text, cn }: { text: string; cn?: string })
         c.style.setProperty('--lp', lp.toFixed(3));
       });
     };
-    const onScroll = () => {
-      if (frame) return;
-      frame = requestAnimationFrame(update);
-    };
 
+    const off = onScrollFrame(update);
     update();
-    window.addEventListener('scroll', onScroll, { passive: true });
-    window.addEventListener('resize', onScroll);
-    return () => {
-      window.removeEventListener('scroll', onScroll);
-      window.removeEventListener('resize', onScroll);
-      if (frame) cancelAnimationFrame(frame);
-    };
+    return off;
   }, [text]);
 
   const letters = Array.from(text).map((ch, i, arr) => {
@@ -80,7 +74,12 @@ export default function ScrollTitle({ text, cn }: { text: string; cn?: string })
   });
 
   return (
-    <div className="sec-title sec-title--motion" ref={rootRef} aria-label={text}>
+    <div
+      className="sec-title sec-title--motion"
+      ref={rootRef}
+      aria-label={text}
+      style={{ '--tb': '5px' } as CSSProperties}
+    >
       <span className="st-line">{letters}</span>
       {cn && (
         <>
