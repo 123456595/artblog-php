@@ -138,3 +138,26 @@ export interface SocialRow {
   label: string;
   url: string;
 }
+
+export interface PluginPageLink {
+  type: 'admin' | 'public';
+  slug: string;
+  title: string;
+  url: string;
+}
+
+export interface PluginRecord {
+  id: number;
+  slug: string;
+  name: string;
+  version: string;
+  description: string | null;
+  author: string | null;
+  permissions: string[];
+  approved: string[];
+  status: 'pending' | 'enabled' | 'disabled';
+  reason: string | null;
+  pages: PluginPageLink[];
+  createdAt: string;
+  updatedAt: string;
+}

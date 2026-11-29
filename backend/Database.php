@@ -128,8 +128,25 @@ CREATE TABLE IF NOT EXISTS media (
     mime TEXT,
     created_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS plugins (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    slug TEXT NOT NULL UNIQUE,
+    name TEXT NOT NULL,
+    version TEXT NOT NULL DEFAULT '0.0.0',
+    description TEXT,
+    author TEXT,
+    permissions TEXT NOT NULL DEFAULT '[]',
+    approved TEXT NOT NULL DEFAULT '[]',
+    manifest TEXT NOT NULL,
+    files_hash TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending',
+    reason TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
 CREATE INDEX IF NOT EXISTS idx_posts_status ON posts(status, published_at);
 CREATE INDEX IF NOT EXISTS idx_login_attempts ON login_attempts(ip, created_at);
+CREATE INDEX IF NOT EXISTS idx_plugins_status ON plugins(status);
 SQL);
     }
 

@@ -13,6 +13,7 @@ define('BACKEND_DIR', ROOT . DIRECTORY_SEPARATOR . 'backend');
 define('PUBLIC_DIR', ROOT . DIRECTORY_SEPARATOR . 'public');
 define('STORAGE_DIR', ROOT . DIRECTORY_SEPARATOR . 'storage');
 define('UPLOAD_DIR', PUBLIC_DIR . DIRECTORY_SEPARATOR . 'uploads');
+define('PLUGIN_DIR', STORAGE_DIR . DIRECTORY_SEPARATOR . 'plugins');
 
 /* ---------- .env ---------- */
 function env_load(string $file): void

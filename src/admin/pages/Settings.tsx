@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { api } from '../../shared/api';
 import { useAuthGuard } from '../auth';
 import MediaPicker from '../components/MediaPicker';
+import PluginManager from '../components/PluginManager';
 import type { SettingsMap, SocialRow } from '../types';
 import { Field, Icon, Loading, Notice } from '../components/ui';
 
@@ -215,6 +216,8 @@ export default function Settings() {
           </div>
         </div>
       </div>
+
+      <PluginManager />
 
       {picking && (
         <MediaPicker

@@ -40,6 +40,16 @@ header('X-Content-Type-Options: nosniff');
 header('X-Frame-Options: SAMEORIGIN');
 header('Referrer-Policy: strict-origin-when-cross-origin');
 
+/* 插件页面：公开页 /p/<plugin>/<page>，后台页 /admin/plugins/<plugin>/<page> */
+if (preg_match('#^/p/#', $path) === 1) {
+    Plugin::servePublic($path);
+    exit;
+}
+if (preg_match('#^/admin/plugins/#', $path) === 1) {
+    Plugin::serveAdmin($path);
+    exit;
+}
+
 if (str_starts_with($path, '/admin')) {
     $seo = Seo::adminMeta();
     $entry = 'admin';

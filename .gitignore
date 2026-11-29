@@ -5,6 +5,7 @@ storage/*.sqlite-journal
 storage/*.sqlite-shm
 storage/*.sqlite-wal
 storage/sessions/
+storage/plugins/
 public/uploads/*
 !public/uploads/.gitkeep
 !public/uploads/seed/

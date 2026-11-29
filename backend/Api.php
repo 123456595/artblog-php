@@ -25,6 +25,8 @@ final class Api
                 return;
             }
             self::public($method, $seg);
+        } catch (InvalidArgumentException $e) {
+            Http::error(422, $e->getMessage());
         } catch (PDOException $e) {
             if (APP_ENV === 'local') {
                 Http::error(500, '数据库错误：' . $e->getMessage());
@@ -205,6 +207,36 @@ final class Api
                 }
                 if ($method === 'DELETE' && $param !== null) {
                     Content::deleteMedia((int) $param);
+                    Http::noContent();
+                }
+                break;
+
+            case 'plugins':
+                if ($method === 'GET') {
+                    if ($param !== null) {
+                        Http::json(Plugin::detail((int) $param));
+                    }
+                    Http::json(Plugin::list());
+                }
+                if ($method === 'POST' && $param === null) {
+                    if (empty($_FILES['file'])) {
+                        Http::error(422, '没有收到插件包');
+                    }
+                    Http::json(Plugin::upload($_FILES['file']), 201);
+                }
+                if ($method === 'POST' && $param !== null) {
+                    $action = $seg[2] ?? '';
+                    $body = Http::body();
+                    if ($action === 'enable') {
+                        $permissions = $body['permissions'] ?? [];
+                        Http::json(Plugin::enable((int) $param, is_array($permissions) ? $permissions : []));
+                    }
+                    if ($action === 'disable') {
+                        Http::json(Plugin::disable((int) $param));
+                    }
+                }
+                if ($method === 'DELETE' && $param !== null) {
+                    Plugin::delete((int) $param);
                     Http::noContent();
                 }
                 break;
