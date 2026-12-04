@@ -162,7 +162,13 @@ export function ArchivePage({ onSearch }: { onSearch: () => void }) {
                     <Link className="title" to={`/writing/${post.slug}`}>
                       {post.title}
                     </Link>
-                    <span className="tags">{post.tags.map((t) => `#${t.name}`).join(' ')}</span>
+                    <span className="tags">
+                      {post.tags.map((t) => (
+                        <Link key={t.slug} to={`/tag/${t.slug}`}>
+                          #{t.name}{' '}
+                        </Link>
+                      ))}
+                    </span>
                   </div>
                 ))}
               </div>

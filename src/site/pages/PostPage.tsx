@@ -75,7 +75,11 @@ export default function PostPage({ onSearch }: { onSearch: () => void }) {
             <div className="article-crumb mono">
               <Link to="/writing">WRITING</Link>
               <span>/</span>
-              <span>{post.tags[0]?.name ?? 'ENTRY'}</span>
+              {post.tags[0] ? (
+                <Link to={`/tag/${post.tags[0].slug}`}>{post.tags[0].name}</Link>
+              ) : (
+                <span>ENTRY</span>
+              )}
               <span>/</span>
               <span>{formatDate(post.publishedAt)}</span>
             </div>
@@ -89,7 +93,9 @@ export default function PostPage({ onSearch }: { onSearch: () => void }) {
               <span>READ {post.readingTime} MIN</span>
               {post.tags.length > 0 && <span className="sep">|</span>}
               {post.tags.slice(0, 3).map((t) => (
-                <span key={t.slug}>#{t.name}</span>
+                <Link key={t.slug} to={`/tag/${t.slug}`}>
+                  #{t.name}
+                </Link>
               ))}
             </div>
             {post.cover && (

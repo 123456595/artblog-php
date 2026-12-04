@@ -20,7 +20,9 @@ export function PostFeature({ post }: { post: PostSummary }) {
           <span>{formatDate(post.publishedAt)}</span>
           <span>READ {post.readingTime} MIN</span>
           {post.tags.slice(0, 2).map((t) => (
-            <span key={t.slug}>#{t.name}</span>
+            <Link key={t.slug} to={`/tag/${t.slug}`}>
+              #{t.name}
+            </Link>
           ))}
         </div>
         <div className="pf-actions">
