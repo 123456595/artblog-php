@@ -1,5 +1,10 @@
 /* 后台专用类型（与 backend/Content.php 的输出一一对应） */
 
+export interface AdminTag {
+  slug: string;
+  name: string;
+}
+
 export interface AdminPostRow {
   id: number;
   slug: string;
@@ -11,7 +16,7 @@ export interface AdminPostRow {
   publishedAt: string | null;
   views: number;
   updatedAt: string;
-  tags: string[];
+  tags: AdminTag[];
 }
 
 export interface AdminPostList {
@@ -36,7 +41,7 @@ export interface AdminPost {
   seoTitle: string | null;
   seoDesc: string | null;
   views: number;
-  tags: string[];
+  tags: AdminTag[];
 }
 
 export interface AdminWork {

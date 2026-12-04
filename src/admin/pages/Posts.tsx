@@ -257,7 +257,7 @@ export default function Posts() {
                   </td>
                   <td>
                     {p.tags.length > 0 ? (
-                      <span className="num">{p.tags.join(' / ')}</span>
+                      <span className="num">{p.tags.map((t) => t.name).join(' / ')}</span>
                     ) : (
                       <span className="num">—</span>
                     )}

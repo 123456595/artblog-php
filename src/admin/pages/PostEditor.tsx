@@ -63,12 +63,14 @@ export default function PostEditor() {
   const [deleting, setDeleting] = useState(false);
   const [confirmDel, setConfirmDel] = useState(false);
   const previewTimer = useRef<number | null>(null);
+  const loadedTags = useRef<AdminPost['tags']>([]);
 
   useEffect(() => {
     if (isNew) return;
     api
       .get<AdminPost>(`/admin/posts/${id}`)
       .then((p) => {
+        loadedTags.current = p.tags;
         setForm({
           slug: p.slug,
           title: p.title,
@@ -81,7 +83,7 @@ export default function PostEditor() {
           publishedAt: toDatetimeLocal(p.publishedAt),
           seoTitle: p.seoTitle ?? '',
           seoDesc: p.seoDesc ?? '',
-          tags: p.tags.join(', '),
+          tags: p.tags.map((t) => t.name).join(', '),
         });
         setLoaded(true);
       })
@@ -139,7 +141,11 @@ export default function PostEditor() {
       tags: form.tags
         .split(/[,，]/)
         .map((t) => t.trim())
-        .filter(Boolean),
+        .filter(Boolean)
+        .map((name) => {
+          const existing = loadedTags.current.find((t) => t.name === name);
+          return existing ? { name, slug: existing.slug } : name;
+        }),
     };
     try {
       if (isNew) {
