@@ -38,7 +38,7 @@
 <?php endforeach; ?>
 </head>
 <body data-entry="<?= e($entry) ?>">
-  <div id="root"></div>
+  <div id="root"><?= $fallback ?? '' ?></div>
 <?php if ($assets['js'] !== null): ?>
   <script type="module" src="<?= e($assets['js']) ?>"></script>
 <?php else: ?>

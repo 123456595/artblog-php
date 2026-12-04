@@ -158,6 +158,192 @@ final class Seo
         ];
     }
 
+    /**
+     * 服务端渲染兜底正文：不执行 JS 的抓取器也能在初始 HTML 中读到内容。
+     * 返回的片段会被注入 SPA 的 #root，React 挂载后会正常覆盖。
+     */
+    public static function fallback(string $path): string
+    {
+        $seg = array_values(array_filter(explode('/', $path), static fn($s) => $s !== ''));
+        $first = $seg[0] ?? '';
+        $slug = $seg[1] ?? '';
+
+        if ($first === 'writing' && $slug !== '') {
+            return self::postFallback($slug);
+        }
+        if ($first === 'work' && $slug !== '') {
+            return self::workFallback($slug);
+        }
+        if ($first === 'archive') {
+            return self::archiveFallback();
+        }
+        return '';
+    }
+
+    private static function postFallback(string $slug): string
+    {
+        $stmt = db()->prepare(
+            "SELECT id, title, subtitle, cover, content_md, published_at
+             FROM posts WHERE slug = ? AND status = 'published'"
+        );
+        $stmt->execute([$slug]);
+        $post = $stmt->fetch();
+        if (!$post) {
+            return '';
+        }
+
+        $tagStmt = db()->prepare(
+            'SELECT t.slug, t.name FROM tags t
+             JOIN post_tags pt ON pt.tag_id = t.id
+             WHERE pt.post_id = ? ORDER BY t.name ASC'
+        );
+        $tagStmt->execute([(int) $post['id']]);
+        $tags = $tagStmt->fetchAll();
+
+        $render = Markdown::render((string) $post['content_md']);
+        $name = Content::settings()['name'] ?? APP_NAME;
+        $date = self::dateText($post['published_at']);
+
+        $metaTags = '';
+        foreach (array_slice($tags, 0, 3) as $tag) {
+            $metaTags .= '<span class="sep">|</span><a href="/tag/' . e($tag['slug']) . '">#'
+                . e($tag['name']) . '</a>';
+        }
+
+        $footTags = '';
+        foreach ($tags as $tag) {
+            $footTags .= '<a class="tag" href="/tag/' . e($tag['slug']) . '">' . e($tag['name']) . '</a>';
+        }
+
+        $firstTag = $tags[0] ?? null;
+        $crumbTag = $firstTag
+            ? '<a href="/tag/' . e($firstTag['slug']) . '">' . e($firstTag['name']) . '</a>'
+            : '<span>ENTRY</span>';
+
+        $cover = '';
+        if (!empty($post['cover'])) {
+            $cover = '<div class="article-cover"><img src="' . e($post['cover']) . '" alt="'
+                . e($post['title']) . '" /></div>';
+        }
+        $subtitle = !empty($post['subtitle'])
+            ? '<p class="article-subtitle">' . e($post['subtitle']) . '</p>'
+            : '';
+
+        return '<div class="page" id="main">'
+            . '<div class="shell"><div class="article-wrap"><header class="article-head">'
+            . '<div class="article-crumb mono"><a href="/writing">WRITING</a><span>/</span>'
+            . $crumbTag
+            . '<span>/</span><span>' . e($date) . '</span></div>'
+            . '<h1 class="article-title">' . e($post['title']) . '</h1>'
+            . $subtitle
+            . '<div class="article-meta mono"><span>BY ' . e($name) . '</span><span class="sep">|</span>'
+            . '<time datetime="' . e((string) $post['published_at']) . '">' . e($date) . '</time>'
+            . '<span class="sep">|</span><span>READ ' . $render['readingTime'] . ' MIN</span>'
+            . $metaTags . '</div>'
+            . $cover
+            . '</header>'
+            . '<div class="article-layout" style="grid-template-columns:minmax(0,1fr)">'
+            . '<main class="article-main"><div class="md">' . $render['html'] . '</div>'
+            . '<div class="article-foot"><div class="article-tags">' . $footTags . '</div></div>'
+            . '</main></div></div></div></div>';
+    }
+
+    private static function workFallback(string $slug): string
+    {
+        $stmt = db()->prepare(
+            "SELECT title, subtitle, cover, description_md, link, link_label, year, stack
+             FROM works WHERE slug = ? AND status = 'published'"
+        );
+        $stmt->execute([$slug]);
+        $work = $stmt->fetch();
+        if (!$work) {
+            return '';
+        }
+
+        $desc = '';
+        if (!empty($work['description_md'])) {
+            $desc = '<div class="md">' . Markdown::html((string) $work['description_md']) . '</div>';
+        }
+        $cover = !empty($work['cover'])
+            ? '<div class="cover"><img src="' . e($work['cover']) . '" alt="' . e($work['title']) . '" /></div>'
+            : '';
+        $subtitle = !empty($work['subtitle'])
+            ? '<p class="article-subtitle">' . e($work['subtitle']) . '</p>'
+            : '';
+        $stack = [];
+        if (!empty($work['stack'])) {
+            $stack = array_values(array_filter(array_map('trim', explode(',', (string) $work['stack']))));
+        }
+        $link = !empty($work['link'])
+            ? '<a class="btn btn-primary" href="' . e($work['link']) . '" rel="noreferrer noopener">'
+                . e($work['link_label'] ?: '访问项目') . '</a>'
+            : '';
+
+        return '<div class="page" id="main"><div class="shell"><div class="work-hero">'
+            . '<div class="article-crumb mono"><a href="/works">WORKS</a><span>/</span><span>'
+            . e($work['year'] ?: '2026') . '</span><span>/</span><span>'
+            . e(mb_strtoupper($slug)) . '</span></div>'
+            . '<h1 class="article-title">' . e($work['title']) . '</h1>'
+            . $subtitle
+            . $cover
+            . '<div class="work-facts"><span>YEAR<b>' . e($work['year'] ?: '2026') . '</b></span>'
+            . '<span>STACK<b>' . e($stack ? implode(' · ', $stack) : '—') . '</b></span>'
+            . '<span>STATUS<b>BUILT / 已上线</b></span>' . $link . '</div>'
+            . '<div class="article-layout" style="grid-template-columns:minmax(0,1fr)">'
+            . '<div class="article-main">' . ($desc !== '' ? $desc : '<div class="mono">暂无项目说明 / NO DESCRIPTION</div>')
+            . '</div></div></div></div></div>';
+    }
+
+    private static function archiveFallback(): string
+    {
+        $name = Content::settings()['name'] ?? APP_NAME;
+        $data = Content::archive();
+
+        $blocks = '';
+        foreach ($data['years'] as $year) {
+            $rows = '';
+            foreach ($year['posts'] as $post) {
+                $tags = '';
+                foreach ($post['tags'] as $tag) {
+                    $tags .= '<a href="/tag/' . e($tag['slug']) . '">#' . e($tag['name']) . ' </a>';
+                }
+                $rows .= '<div class="archive-row"><span class="date">'
+                    . e(self::monthDay($post['publishedAt'])) . '</span>'
+                    . '<a class="title" href="/writing/' . e($post['slug']) . '">' . e($post['title']) . '</a>'
+                    . '<span class="tags">' . $tags . '</span></div>';
+            }
+            $blocks .= '<section class="year-block"><div class="year-label">' . e((string) $year['year'])
+                . '<span class="mono">' . str_pad((string) count($year['posts']), 2, '0', STR_PAD_LEFT)
+                . ' ENTRIES</span></div><div class="archive-rows">' . $rows . '</div></section>';
+        }
+
+        return '<div class="page" id="main"><div class="shell"><div class="page-head">'
+            . '<span class="eyebrow">02 / ARCHIVE · 归档</span>'
+            . '<h1>Archive <span class="cn">按年份翻旧账。</span></h1>'
+            . '<p>所有发布过的文字，按时间排列。适合从旧到新，也适合随机跳读。</p>'
+            . '<div class="head-meta"><span><b>' . count($data['years']) . '</b> YEARS</span>'
+            . '<span>' . e($name) . '</span></div></div>'
+            . $blocks . '</div></div>';
+    }
+
+    private static function dateText(?string $value): string
+    {
+        if ($value === null || $value === '') {
+            return '—';
+        }
+        $ts = strtotime($value);
+        return $ts === false ? $value : date('Y.m.d', $ts);
+    }
+
+    private static function monthDay(?string $value): string
+    {
+        if ($value === null || $value === '') {
+            return '—';
+        }
+        $ts = strtotime($value);
+        return $ts === false ? $value : date('m / d', $ts);
+    }
+
     /** 后台外壳 meta（禁止索引） */
     public static function adminMeta(): array
     {

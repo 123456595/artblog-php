@@ -101,6 +101,7 @@ ArtBlog-PHP/
 - 上传：扩展名 + `finfo` MIME + `getimagesize` 三重校验，8MB 上限，哈希文件名，GD 生成 WebP，限制目录 realpath
 - Markdown：Parsedown safe mode，输出前不做二次信任；SQL 全预处理语句
 - SEO：路由级 title/description/canonical/OG/Twitter、JSON-LD（WebSite/Person/BlogPosting/BreadcrumbList）、sitemap.xml、rss.xml、robots.txt、语义化标签与 alt
+- SSR 兜底：`/writing/:slug`、`/work/:slug`、`/archive` 由 PHP 在初始 HTML 的 `#root` 内输出标题、时间、标签与正文，React 挂载后覆盖；同一份 HTML 返回所有 UA，不做爬虫特判
 
 ## 8. 本地运行
 

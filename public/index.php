@@ -60,4 +60,7 @@ if (str_starts_with($path, '/admin')) {
     $assets = Seo::assets('site');
 }
 
+/* 服务端兜底正文：让不执行 JS 的抓取器在初始 HTML 中直接读到内容 */
+$fallback = $entry === 'site' ? Seo::fallback($path) : '';
+
 require BACKEND_DIR . '/views/shell.php';

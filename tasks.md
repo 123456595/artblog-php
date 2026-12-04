@@ -12,3 +12,4 @@
 - [x] 10. PHP 后端：SEO 外壳、meta 注入、sitemap、rss、robots、.htaccess、router
 - [x] 11. 后台 SPA：登录、仪表盘、文章编辑（Markdown 预览）、其他内容管理、设置、媒体库
 - [x] 12. 构建 + 启动 php -S + 浏览器验收（桌面/移动）+ SEO 抽查
+- [x] 13. SSR 兜底：PHP 读取文章/作品/归档并渲染进 `#root`，供不执行 JS 的 AI 抓取器读取；校验 robots.txt 未拦截 AI 爬虫；curl + 浏览器回归
