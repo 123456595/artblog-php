@@ -5,6 +5,7 @@ import type { GalleryItem, NowItem, PostSummary, ToolItem, Work } from '../../sh
 import { api } from '../../shared/api';
 import { formatDate, monthDay } from '../lib/hooks';
 import { ArrowRight, ArrowUpRight, ChevronLeft, ChevronRight, Clock, Mail } from './Icons';
+import SmartImage from './SmartImage';
 import { TagLink } from './ui';
 
 export function PostFeature({ post }: { post: PostSummary }) {
@@ -36,7 +37,7 @@ export function PostFeature({ post }: { post: PostSummary }) {
       </div>
       {post.cover ? (
         <div className="pf-media">
-          <img src={post.cover} alt={post.title} loading="lazy" />
+          <SmartImage src={post.cover} preview={post.coverPreview} alt={post.title} />
           <span className="corner">FEATURED ENTRY</span>
         </div>
       ) : (
@@ -89,7 +90,7 @@ export function WorksGrid({ works }: { works: Work[] }) {
         <Link className="work-card" to={`/work/${work.slug}`} key={work.slug}>
           <div className="work-media">
             {work.cover ? (
-              <img src={work.cover} alt={work.title} loading="lazy" />
+              <SmartImage src={work.cover} preview={work.coverPreview} alt={work.title} />
             ) : null}
             <span className="work-idx">{String(i + 1).padStart(2, '0')} / PROJECT</span>
           </div>
@@ -182,7 +183,7 @@ export function GalleryGrid({
           onClick={() => onOpen(i)}
           aria-label={`查看图片 ${item.caption ?? i + 1}`}
         >
-          <img src={item.src} alt={item.caption ?? '图片墙照片'} loading="lazy" />
+          <SmartImage src={item.src} preview={item.preview} alt={item.caption ?? '图片墙照片'} />
           {item.caption && <span className="gallery-cap">{item.caption}</span>}
         </button>
       ))}

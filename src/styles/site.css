@@ -703,6 +703,38 @@
   align-items: center;
   gap: 20px;
 }
+/* ---------- 缩略图占位 / 懒加载 ---------- */
+.smart-img {
+  position: absolute;
+  inset: 0;
+  display: block;
+  overflow: hidden;
+  background: var(--paper-2);
+}
+.smart-img-preview,
+.smart-img-main {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.smart-img .smart-img-preview {
+  filter: blur(14px);
+  transform: scale(1.08);
+  transition: opacity 0.35s var(--ease);
+}
+.smart-img .smart-img-preview.is-hidden {
+  opacity: 0;
+}
+.smart-img .smart-img-main {
+  opacity: 0;
+  transition: opacity 0.55s var(--ease);
+}
+.smart-img .smart-img-main.is-loaded {
+  opacity: 1;
+}
+
 .pf-media {
   position: relative;
   border: 1px solid var(--line);

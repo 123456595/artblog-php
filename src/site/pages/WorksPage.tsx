@@ -4,6 +4,7 @@ import { useApi, useDocumentMeta } from '../lib/hooks';
 import { useSite } from '../siteData';
 import Header from '../components/Header';
 import Footer from '../components/Footer';
+import SmartImage from '../components/SmartImage';
 import { Empty, Loading, PageHead } from '../components/ui';
 import { WorksGrid } from '../components/Sections';
 import { ArrowLeft, ArrowUpRight } from '../components/Icons';
@@ -99,7 +100,7 @@ export function WorkPage({ onSearch }: { onSearch: () => void }) {
 
             {work.cover && (
               <div className="cover">
-                <img src={work.cover} alt={work.title} />
+                <SmartImage src={work.cover} preview={work.coverPreview} alt={work.title} />
               </div>
             )}
 

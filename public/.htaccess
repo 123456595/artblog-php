@@ -16,3 +16,21 @@
     # SPA / 页面路由回退
     RewriteRule ^ index.php [L,QSA]
 </IfModule>
+
+# 图片强缓存：哈希文件名长缓存 + immutable，其余 7 天
+<IfModule mod_headers.c>
+    <FilesMatch "\.(jpe?g|png|gif|webp|avif)$">
+        Header set Cache-Control "public, max-age=604800"
+    </FilesMatch>
+    <FilesMatch "^[0-9a-f]{16}(_[0-9]+w|_p)?\.(jpe?g|png|gif|webp|avif)$">
+        Header set Cache-Control "public, max-age=31536000, immutable"
+    </FilesMatch>
+</IfModule>
+<IfModule mod_expires.c>
+    ExpiresActive On
+    ExpiresByType image/jpeg "access plus 7 days"
+    ExpiresByType image/png "access plus 7 days"
+    ExpiresByType image/gif "access plus 7 days"
+    ExpiresByType image/webp "access plus 7 days"
+    ExpiresByType image/avif "access plus 7 days"
+</IfModule>

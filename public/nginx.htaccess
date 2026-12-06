@@ -7,9 +7,18 @@ location ^~ /assets/ {
     access_log off;
 }
 
-location ^~ /uploads/ {
+# 哈希文件名的图片：一年 + immutable
+location ~* ^/uploads/[0-9a-f]{16}(_[0-9]+w|_p)?\.(jpe?g|png|gif|webp|avif)$ {
+    try_files $uri =404;
+    expires 365d;
+    add_header Cache-Control "public, immutable";
+    access_log off;
+}
+
+location /uploads/ {
     try_files $uri =404;
     expires 7d;
+    add_header Cache-Control "public";
     access_log off;
 }
 
