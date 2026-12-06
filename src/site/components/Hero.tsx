@@ -1,13 +1,10 @@
+import { useEffect, useRef, useState } from 'react';
 import { useSite } from '../siteData';
 import { ArrowRight, ArrowUpRight, ArrowUp, Mail, Rss } from './Icons';
 
-const RINGS = [
+const ORBITS = [
   { rx: 486, ry: 430, rot: -8 },
-  { rx: 420, ry: 372, rot: 12 },
   { rx: 356, ry: 314, rot: -18 },
-  { rx: 292, ry: 256, rot: 24 },
-  { rx: 232, ry: 204, rot: -28 },
-  { rx: 176, ry: 154, rot: 34 },
 ];
 
 export default function Hero({ tiles }: { tiles: string[] }) {
@@ -15,38 +12,79 @@ export default function Hero({ tiles }: { tiles: string[] }) {
   const meta = site?.meta;
   const name = (meta?.name ?? 'CodeKpy').toUpperCase();
   const socials = meta?.socials ?? [];
+  const heroRef = useRef<HTMLElement>(null);
+  const [paused, setPaused] = useState(false);
+
+  /* 页面隐藏或 Hero 离开视口时暂停背景动画 */
+  useEffect(() => {
+    const el = heroRef.current;
+    if (!el) return;
+    let inView = true;
+    let visible = document.visibilityState !== 'hidden';
+    const sync = () => setPaused(!(inView && visible));
+    const onVisibility = () => {
+      visible = document.visibilityState !== 'hidden';
+      sync();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    const io = new IntersectionObserver(
+      ([entry]) => {
+        inView = entry.isIntersecting;
+        sync();
+      },
+      { threshold: 0 },
+    );
+    io.observe(el);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+      io.disconnect();
+    };
+  }, []);
 
   return (
-    <section className="hero" id="top">
-      <div className="hero-bg" aria-hidden="true" />
-
-      <div className="orbits" aria-hidden="true">
-        <svg viewBox="0 0 1000 1000">
-          <g fill="none" stroke="#0B0B0B" strokeOpacity="0.16" strokeWidth="1">
-            {RINGS.map((r) => (
-              <ellipse
-                key={r.rx}
-                cx="500"
-                cy="500"
-                rx={r.rx}
-                ry={r.ry}
-                transform={`rotate(${r.rot} 500 500)`}
-              />
-            ))}
-            <circle cx="500" cy="500" r="7" fill="#2F5BFF" stroke="none" />
-            <circle cx="500" cy="500" r="19" strokeOpacity="0.25" />
-          </g>
-          <g stroke="#0B0B0B" strokeOpacity="0.14" strokeWidth="1">
-            {Array.from({ length: 48 }).map((_, i) => {
-              const a = (i / 48) * Math.PI * 2;
-              const x1 = 500 + Math.cos(a) * 430;
-              const y1 = 500 + Math.sin(a) * 382;
-              const x2 = 500 + Math.cos(a) * 438;
-              const y2 = 500 + Math.sin(a) * 390;
-              return <line key={i} x1={x1} y1={y1} x2={x2} y2={y2} />;
-            })}
-          </g>
-        </svg>
+    <section className={`hero${paused ? ' is-paused' : ''}`} id="top" ref={heroRef}>
+      <div className="hero-field" aria-hidden="true">
+        <div className="hero-grid hero-grid--fine" />
+        <div className="hero-grid hero-grid--base" />
+        <div className="hero-grid hero-grid--coarse" />
+        <div className="hero-pulse">
+          <span className="hero-pulse-ring" />
+          <span className="hero-pulse-ring hero-pulse-ring--b" />
+          <span className="hero-pulse-core" />
+        </div>
+        <div className="hero-orbit">
+          <svg viewBox="0 0 1000 1000">
+            <g fill="none" stroke="#0B0B0B" strokeOpacity="0.12" strokeWidth="1">
+              {ORBITS.map((r) => (
+                <ellipse
+                  key={r.rx}
+                  cx="500"
+                  cy="500"
+                  rx={r.rx}
+                  ry={r.ry}
+                  transform={`rotate(${r.rot} 500 500)`}
+                />
+              ))}
+              <circle cx="500" cy="500" r="7" fill="#2F5BFF" stroke="none" />
+              <circle cx="500" cy="500" r="19" strokeOpacity="0.22" />
+            </g>
+            <g stroke="#0B0B0B" strokeOpacity="0.11" strokeWidth="1">
+              {Array.from({ length: 48 }).map((_, i) => {
+                const a = (i / 48) * Math.PI * 2;
+                const x1 = 500 + Math.cos(a) * 430;
+                const y1 = 500 + Math.sin(a) * 382;
+                const x2 = 500 + Math.cos(a) * 438;
+                const y2 = 500 + Math.sin(a) * 390;
+                return <line key={i} x1={x1} y1={y1} x2={x2} y2={y2} />;
+              })}
+            </g>
+            <circle cx="500" cy="70" r="3.5" fill="#2F5BFF" fillOpacity="0.75" />
+          </svg>
+        </div>
+        <span className="hero-reg hero-reg--tl" />
+        <span className="hero-reg hero-reg--tr" />
+        <span className="hero-reg hero-reg--bl" />
+        <span className="hero-reg hero-reg--br" />
       </div>
 
       <div className="hero-tiles" aria-hidden="true">

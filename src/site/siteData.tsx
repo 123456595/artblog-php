@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { api } from '../shared/api';
 import type { SiteData } from '../shared/types';
+import { beginRequest, endRequest } from './lib/boot';
 
 interface SiteState {
   site: SiteData | null;
@@ -15,6 +16,7 @@ export function SiteProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let alive = true;
+    beginRequest();
     api
       .get<SiteData>('/site')
       .then((site) => {
@@ -22,7 +24,8 @@ export function SiteProvider({ children }: { children: ReactNode }) {
       })
       .catch(() => {
         if (alive) setState({ site: null, error: '站点数据加载失败 / FAILED TO LOAD' });
-      });
+      })
+      .finally(endRequest);
     return () => {
       alive = false;
     };

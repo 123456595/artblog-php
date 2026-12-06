@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '../../shared/api';
 import type { TocItem } from '../../shared/types';
+import { beginRequest, endRequest } from './boot';
 
 export function useApi<T>(path: string | null) {
   const [data, setData] = useState<T | null>(null);
@@ -13,6 +14,7 @@ export function useApi<T>(path: string | null) {
     }
     let alive = true;
     setError(null);
+    beginRequest();
     api
       .get<T>(path)
       .then((res) => {
@@ -20,7 +22,8 @@ export function useApi<T>(path: string | null) {
       })
       .catch((err: Error) => {
         if (alive) setError(err.message || '加载失败');
-      });
+      })
+      .finally(endRequest);
     return () => {
       alive = false;
     };

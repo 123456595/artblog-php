@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { SiteProvider } from './siteData';
+import BootLoader from './components/BootLoader';
 import SearchOverlay from './components/SearchOverlay';
 import Home from './pages/Home';
 import PostPage from './pages/PostPage';
@@ -52,6 +53,7 @@ export default function App() {
           <Route path="*" element={<NotFoundPage onSearch={openSearch} />} />
         </Routes>
         <SearchOverlay open={searchOpen} onClose={() => setSearchOpen(false)} />
+        <BootLoader />
       </SiteProvider>
     </BrowserRouter>
   );
