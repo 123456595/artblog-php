@@ -11,6 +11,7 @@ export interface PostSummary {
   subtitle: string | null;
   excerpt: string | null;
   cover: string | null;
+  coverPreview: string | null;
   featured: boolean;
   publishedAt: string | null;
   readingTime: number;
@@ -23,6 +24,16 @@ export interface TocItem {
   level: number;
 }
 
+export interface AttachmentItem {
+  id: number;
+  filename: string;
+  ext: string;
+  mime: string;
+  size: number;
+  sizeText: string;
+  createdAt: string;
+}
+
 export interface PostDetail extends PostSummary {
   html: string;
   seoTitle: string | null;
@@ -30,6 +41,7 @@ export interface PostDetail extends PostSummary {
   prev: { slug: string; title: string } | null;
   next: { slug: string; title: string } | null;
   related: PostSummary[];
+  attachments: AttachmentItem[];
 }
 
 export interface Work {
@@ -38,6 +50,7 @@ export interface Work {
   title: string;
   subtitle: string | null;
   cover: string | null;
+  coverPreview: string | null;
   descriptionHtml: string | null;
   link: string | null;
   linkLabel: string | null;
@@ -49,6 +62,7 @@ export interface Work {
 export interface GalleryItem {
   id: number;
   src: string;
+  preview: string | null;
   caption: string | null;
   location: string | null;
   takenAt: string | null;

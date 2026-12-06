@@ -52,14 +52,18 @@ export const api = {
   put: <T>(path: string, body?: Json) =>
     request<T>(path, { method: 'PUT', body: body ? JSON.stringify(body) : undefined }),
   del: <T>(path: string) => request<T>(path, { method: 'DELETE' }),
-  upload: async <T>(file: File): Promise<T> => uploadFile<T>('/api/admin/upload', file),
+  upload: async <T>(file: File, preview?: File): Promise<T> =>
+    uploadFile<T>('/api/admin/upload', file, preview),
+  uploadAttachment: async <T>(postId: number, file: File): Promise<T> =>
+    uploadFile<T>(`/api/admin/posts/${postId}/attachments`, file),
   uploadPlugin: async <T>(file: File): Promise<T> => uploadFile<T>('/api/admin/plugins', file),
 };
 
 /** multipart 上传（文件 + CSRF 头） */
-async function uploadFile<T>(path: string, file: File): Promise<T> {
+async function uploadFile<T>(path: string, file: File, preview?: File): Promise<T> {
   const data = new FormData();
   data.append('file', file);
+  if (preview) data.append('preview', preview);
   const res = await fetch(path, {
     method: 'POST',
     body: data,

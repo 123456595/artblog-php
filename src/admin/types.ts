@@ -27,6 +27,16 @@ export interface AdminPostList {
   pages: number;
 }
 
+export interface AdminAttachment {
+  id: number;
+  filename: string;
+  ext: string;
+  mime: string;
+  size: number;
+  sizeText: string;
+  createdAt: string;
+}
+
 export interface AdminPost {
   id: number;
   slug: string;
@@ -42,6 +52,7 @@ export interface AdminPost {
   seoDesc: string | null;
   views: number;
   tags: AdminTag[];
+  attachments: AdminAttachment[];
 }
 
 export interface AdminWork {
@@ -88,6 +99,7 @@ export interface AdminToolItem {
 export interface MediaItem {
   id: number;
   path: string;
+  preview: string | null;
   filename: string;
   width: number | null;
   height: number | null;
@@ -99,6 +111,7 @@ export interface MediaItem {
 export interface UploadResult {
   id: number;
   path: string;
+  preview: string | null;
   thumb: string | null;
   filename: string;
   width: number | null;
@@ -137,6 +150,7 @@ export interface SettingsMap {
   socials: string;
   footerNote: string;
   newsletterNote: string;
+  attachmentVerify: string;
 }
 
 export interface SocialRow {

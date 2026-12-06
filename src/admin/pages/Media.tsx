@@ -3,6 +3,7 @@ import { api } from '../../shared/api';
 import { useAuthGuard } from '../auth';
 import type { MediaItem, UploadResult } from '../types';
 import { ConfirmModal, Empty, formatSize, Icon, Loading, Notice } from '../components/ui';
+import ImageCompressDialog from '../components/ImageCompressDialog';
 
 const ACCEPT = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif'];
 
@@ -14,6 +15,7 @@ export default function Media() {
   const [uploading, setUploading] = useState(false);
   const [toDelete, setToDelete] = useState<MediaItem | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [queue, setQueue] = useState<File[]>([]);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const load = useCallback(() => {
@@ -29,25 +31,33 @@ export default function Media() {
     load();
   }, [load]);
 
-  const onFiles = async (files: FileList | null) => {
+  const onFiles = (files: FileList | null) => {
     if (!files || files.length === 0) return;
     setError('');
     setTip('');
+    const list = Array.from(files);
+    const valid = list.filter((file) => ACCEPT.includes(file.type));
+    if (valid.length !== list.length) {
+      setError('部分文件不是受支持的图片格式，已跳过');
+    }
+    if (fileRef.current) fileRef.current.value = '';
+    if (valid.length > 0) setQueue(valid);
+  };
+
+  const uploadCompressed = async (blob: Blob, name: string, preview: Blob) => {
     setUploading(true);
+    setError('');
     try {
-      for (const file of Array.from(files)) {
-        if (!ACCEPT.includes(file.type)) {
-          setError(`「${file.name}」不是受支持的图片格式`);
-          continue;
-        }
-        await api.upload<UploadResult>(file);
-      }
-      load();
+      const main = new File([blob], name, { type: 'image/webp' });
+      const tiny = new File([preview], name.replace(/\.webp$/i, '_p.webp'), { type: 'image/webp' });
+      await api.upload<UploadResult>(main, tiny);
+      const isLast = queue.length <= 1;
+      setQueue((q) => q.slice(1));
+      if (isLast) load();
     } catch (err) {
       if (!guard(err)) setError(err instanceof Error ? err.message : '上传失败');
     } finally {
       setUploading(false);
-      if (fileRef.current) fileRef.current.value = '';
     }
   };
 
@@ -116,7 +126,7 @@ export default function Media() {
             {items.map((m) => (
               <div className="media-cell" key={m.id}>
                 <div className="media-thumb">
-                  <img src={m.path} alt={m.filename} loading="lazy" />
+                  <img src={m.preview ?? m.path} alt={m.filename} loading="lazy" />
                 </div>
                 <div className="media-info">
                   <div className="media-name" title={m.filename}>
@@ -148,6 +158,18 @@ export default function Media() {
           busy={deleting}
           onCancel={() => setToDelete(null)}
           onConfirm={onDelete}
+        />
+      )}
+
+      {queue.length > 0 && (
+        <ImageCompressDialog
+          key={`${queue[0].name}-${queue[0].size}-${queue[0].lastModified}`}
+          file={queue[0]}
+          total={queue.length}
+          onCancel={() => setQueue([])}
+          onConfirm={(blob, name, _width, _height, preview) =>
+            void uploadCompressed(blob, name, preview)
+          }
         />
       )}
     </div>

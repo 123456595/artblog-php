@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../../shared/api';
 import type { MediaItem } from '../types';
+import ImageCompressDialog from './ImageCompressDialog';
 import { Empty, Icon, Loading, Modal, Notice } from './ui';
+
+const ACCEPT = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif'];
 
 /** 媒体库选择弹窗：返回所选图片的 path，也支持直接上传 */
 export default function MediaPicker({
@@ -15,6 +18,7 @@ export default function MediaPicker({
   const [selected, setSelected] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [uploading, setUploading] = useState(false);
+  const [queue, setQueue] = useState<File[]>([]);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const load = useCallback(() => {
@@ -31,27 +35,40 @@ export default function MediaPicker({
     load();
   }, [load]);
 
-  const onFiles = async (files: FileList | null) => {
+  const onFiles = (files: FileList | null) => {
     if (!files || files.length === 0) return;
     setError('');
+    const list = Array.from(files);
+    const valid = list.filter((file) => ACCEPT.includes(file.type));
+    if (valid.length !== list.length) {
+      setError('部分文件不是受支持的图片格式，已跳过');
+    }
+    if (fileRef.current) fileRef.current.value = '';
+    if (valid.length > 0) setQueue(valid);
+  };
+
+  const uploadCompressed = async (blob: Blob, name: string, preview: Blob) => {
     setUploading(true);
+    setError('');
     try {
-      for (const file of Array.from(files)) {
-        const res = await api.upload<{ path: string }>(file);
-        setSelected(res.path);
-      }
-      load();
+      const main = new File([blob], name, { type: 'image/webp' });
+      const tiny = new File([preview], name.replace(/\.webp$/i, '_p.webp'), { type: 'image/webp' });
+      const res = await api.upload<{ path: string }>(main, tiny);
+      setSelected(res.path);
+      const isLast = queue.length <= 1;
+      setQueue((q) => q.slice(1));
+      if (isLast) load();
     } catch (err) {
       setError(err instanceof Error ? err.message : '上传失败');
     } finally {
       setUploading(false);
-      if (fileRef.current) fileRef.current.value = '';
     }
   };
 
   return (
-    <Modal
-      title="从媒体库选择"
+    <>
+      <Modal
+        title="从媒体库选择"
       onClose={onClose}
       large
       footer={
@@ -105,7 +122,7 @@ export default function MediaPicker({
               onDoubleClick={() => onSelect(m.path)}
             >
               <div className="media-thumb">
-                <img src={m.path} alt={m.filename} loading="lazy" />
+                <img src={m.preview ?? m.path} alt={m.filename} loading="lazy" />
               </div>
               <div className="media-info">
                 <div className="media-name" title={m.filename}>
@@ -126,6 +143,20 @@ export default function MediaPicker({
           ))}
         </div>
       )}
-    </Modal>
+
+      </Modal>
+
+      {queue.length > 0 && (
+        <ImageCompressDialog
+          key={`${queue[0].name}-${queue[0].size}-${queue[0].lastModified}`}
+          file={queue[0]}
+          total={queue.length}
+          onCancel={() => setQueue([])}
+          onConfirm={(blob, name, _width, _height, preview) =>
+            void uploadCompressed(blob, name, preview)
+          }
+        />
+      )}
+    </>
   );
 }
