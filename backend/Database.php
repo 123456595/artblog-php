@@ -121,6 +121,7 @@ CREATE TABLE IF NOT EXISTS login_attempts (
 CREATE TABLE IF NOT EXISTS media (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     path TEXT NOT NULL,
+    preview TEXT,
     filename TEXT NOT NULL,
     width INTEGER,
     height INTEGER,
@@ -144,10 +145,61 @@ CREATE TABLE IF NOT EXISTS plugins (
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS post_attachments (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    post_id INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
+    filename TEXT NOT NULL,
+    stored_path TEXT NOT NULL,
+    mime TEXT NOT NULL,
+    ext TEXT NOT NULL,
+    size INTEGER NOT NULL,
+    created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS attachment_challenges (
+    id TEXT PRIMARY KEY,
+    attachment_id INTEGER NOT NULL,
+    answer_hash TEXT NOT NULL,
+    ip TEXT,
+    attempts INTEGER NOT NULL DEFAULT 0,
+    expires_at TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS attachment_tokens (
+    token_hash TEXT PRIMARY KEY,
+    attachment_id INTEGER NOT NULL,
+    ip TEXT,
+    used INTEGER NOT NULL DEFAULT 0,
+    expires_at TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS attachment_attempts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    ip TEXT NOT NULL,
+    ok INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL
+);
 CREATE INDEX IF NOT EXISTS idx_posts_status ON posts(status, published_at);
 CREATE INDEX IF NOT EXISTS idx_login_attempts ON login_attempts(ip, created_at);
 CREATE INDEX IF NOT EXISTS idx_plugins_status ON plugins(status);
+CREATE INDEX IF NOT EXISTS idx_post_attachments_post ON post_attachments(post_id);
+CREATE INDEX IF NOT EXISTS idx_attachment_challenges_att ON attachment_challenges(attachment_id);
+CREATE INDEX IF NOT EXISTS idx_attachment_attempts_ip ON attachment_attempts(ip, created_at);
+CREATE INDEX IF NOT EXISTS idx_attachment_tokens_att ON attachment_tokens(attachment_id);
 SQL);
+
+        // 旧库增量迁移：媒体极小预览图
+        self::ensureColumn($pdo, 'media', 'preview', 'TEXT');
+    }
+
+    private static function ensureColumn(PDO $pdo, string $table, string $column, string $definition): void
+    {
+        $cols = $pdo->query("PRAGMA table_info({$table})")->fetchAll();
+        foreach ($cols as $col) {
+            if (($col['name'] ?? '') === $column) {
+                return;
+            }
+        }
+        $pdo->exec("ALTER TABLE {$table} ADD COLUMN {$column} {$definition}");
     }
 
     private static function seed(PDO $pdo): void
