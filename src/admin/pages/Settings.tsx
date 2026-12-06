@@ -19,6 +19,7 @@ const DEFAULTS: SettingsMap = {
   socials: '[]',
   footerNote: '',
   newsletterNote: '',
+  attachmentVerify: 'captcha',
 };
 
 export default function Settings() {
@@ -187,6 +188,34 @@ export default function Settings() {
               </div>
             ))
           )}
+        </div>
+      </div>
+
+      <div className="panel">
+        <div className="panel-head">
+          <div className="panel-title">
+            <b>ATTACHMENT</b>附件下载验证
+          </div>
+        </div>
+        <div className="panel-body">
+          <div className="form-grid">
+            <Field
+              label="验证方式"
+              className="col-2"
+              hint="访客下载文章附件前必须通过这里选择的验证；验证通过后会发放一次性短效下载令牌。「其他」为预留占位，暂不可用。"
+            >
+              <select
+                className="select"
+                value={form.attachmentVerify}
+                onChange={(e) => set('attachmentVerify', e.target.value)}
+              >
+                <option value="captcha">数字字母图片验证码</option>
+                <option value="other" disabled>
+                  其他（待完成）
+                </option>
+              </select>
+            </Field>
+          </div>
         </div>
       </div>
 

@@ -97,9 +97,41 @@ final class Api
                 Http::json(['ok' => true]);
                 break;
 
+            case 'attachments':
+                self::attachmentPublic($method, $seg);
+                break;
+
             default:
                 Http::error(404, '接口不存在');
         }
+    }
+
+    /** 附件公开接口：/api/attachments/{id}/challenge|verify、/api/attachments/download */
+    private static function attachmentPublic(string $method, array $seg): void
+    {
+        $param = (string) ($seg[1] ?? '');
+
+        if ($param === 'download') {
+            self::needGet($method);
+            Attachment::download((string) ($_GET['token'] ?? ''));
+            return;
+        }
+        if ($param === '' || !ctype_digit($param)) {
+            Http::error(404, '接口不存在');
+        }
+
+        $action = (string) ($seg[2] ?? '');
+        if ($action === 'challenge') {
+            self::needGet($method);
+            Http::json(Attachment::challenge((int) $param));
+        }
+        if ($action === 'verify') {
+            if ($method !== 'POST') {
+                Http::error(405, 'Method Not Allowed');
+            }
+            Http::json(Attachment::verify((int) $param, Http::body()));
+        }
+        Http::error(404, '接口不存在');
     }
 
     /* ---------- 后台 API ---------- */
@@ -149,6 +181,20 @@ final class Api
                         (int) ($_GET['page'] ?? 1),
                         (int) ($_GET['per_page'] ?? 20)
                     ));
+                }
+                if ($param !== null && ($seg[2] ?? '') === 'attachments') {
+                    Content::adminPost((int) $param); // 404 校验
+                    if ($method === 'POST') {
+                        if (empty($_FILES['file'])) {
+                            Http::error(422, '没有收到附件');
+                        }
+                        Http::json(Upload::handleAttachment($_FILES['file'], (int) $param), 201);
+                    }
+                    if ($method === 'DELETE') {
+                        Content::deleteAttachment((int) $param, (int) ($seg[3] ?? 0));
+                        Http::noContent();
+                    }
+                    Http::error(405, 'Method Not Allowed');
                 }
                 $body = Http::body();
                 if ($method === 'POST' && $param === 'batch') {
@@ -257,7 +303,7 @@ final class Api
                 if (empty($_FILES['file'])) {
                     Http::error(422, '没有收到文件');
                 }
-                Http::json(Upload::handle($_FILES['file']), 201);
+                Http::json(Upload::handle($_FILES['file'], $_FILES['preview'] ?? null), 201);
                 break;
 
             default:

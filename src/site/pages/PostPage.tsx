@@ -1,12 +1,35 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import type { PostDetail } from '../../shared/types';
+import { api } from '../../shared/api';
+import type { AttachmentItem, PostDetail } from '../../shared/types';
 import { useApi, useActiveHeading, useDocumentMeta, useReadingProgress, useToc, formatDate } from '../lib/hooks';
 import { useSite } from '../siteData';
 import Header from '../components/Header';
 import Footer from '../components/Footer';
+import SmartImage from '../components/SmartImage';
 import { Loading, TagLink } from '../components/ui';
 import { ArrowRight, ArrowUpRight, ChevronLeft, ChevronRight, Copy, Share } from '../components/Icons';
+
+interface ChallengeResponse {
+  challengeId: string;
+  image: string;
+  expiresIn: number;
+  method: string;
+}
+
+interface VerifyResponse {
+  token: string;
+  url: string;
+  expiresIn: number;
+  filename: string;
+}
+
+function attachmentLabel(ext: string): string {
+  if (ext === 'docx') return 'WORD 文档';
+  if (ext === 'xlsx') return 'EXCEL 表格';
+  if (ext === 'pdf') return 'PDF 文档';
+  return ext.toUpperCase();
+}
 
 export default function PostPage({ onSearch }: { onSearch: () => void }) {
   const { slug = '' } = useParams();
@@ -16,11 +39,67 @@ export default function PostPage({ onSearch }: { onSearch: () => void }) {
   const active = useActiveHeading(toc);
   const progress = useReadingProgress();
   const [copied, setCopied] = useState(false);
+  const [attTarget, setAttTarget] = useState<AttachmentItem | null>(null);
+  const [challenge, setChallenge] = useState<ChallengeResponse | null>(null);
+  const [attAnswer, setAttAnswer] = useState('');
+  const [attLoading, setAttLoading] = useState(false);
+  const [attBusy, setAttBusy] = useState(false);
+  const [attError, setAttError] = useState('');
 
   useDocumentMeta(
     post ? `${post.title} — ${site?.meta.name ?? 'CodeKpy'}` : '正在加载 — CodeKpy',
     post?.seoDesc ?? post?.excerpt ?? undefined,
   );
+
+  const loadChallenge = async (attachmentId: number) => {
+    setAttLoading(true);
+    setAttError('');
+    setChallenge(null);
+    try {
+      const res = await api.get<ChallengeResponse>(`/attachments/${attachmentId}/challenge`);
+      setChallenge(res);
+    } catch (err) {
+      setAttError(err instanceof Error ? err.message : '验证码加载失败');
+    } finally {
+      setAttLoading(false);
+    }
+  };
+
+  const openAttachment = (att: AttachmentItem) => {
+    setAttTarget(att);
+    setAttAnswer('');
+    void loadChallenge(att.id);
+  };
+
+  const closeAttachment = () => {
+    if (attBusy) return;
+    setAttTarget(null);
+    setChallenge(null);
+    setAttError('');
+    setAttAnswer('');
+  };
+
+  const verifyAndDownload = async () => {
+    if (!attTarget || !challenge || attBusy) return;
+    setAttBusy(true);
+    setAttError('');
+    try {
+      const res = await api.post<VerifyResponse>(`/attachments/${attTarget.id}/verify`, {
+        challengeId: challenge.challengeId,
+        answer: attAnswer.trim(),
+      });
+      setAttTarget(null);
+      setChallenge(null);
+      setAttAnswer('');
+      window.location.assign(res.url);
+    } catch (err) {
+      setAttError(err instanceof Error ? err.message : '验证失败');
+      setAttAnswer('');
+      void loadChallenge(attTarget.id);
+    } finally {
+      setAttBusy(false);
+    }
+  };
 
   if (error) {
     return (
@@ -100,7 +179,7 @@ export default function PostPage({ onSearch }: { onSearch: () => void }) {
             </div>
             {post.cover && (
               <div className="article-cover">
-                <img src={post.cover} alt={post.title} />
+                <SmartImage src={post.cover} preview={post.coverPreview} alt={post.title} />
               </div>
             )}
           </header>
@@ -135,6 +214,35 @@ export default function PostPage({ onSearch }: { onSearch: () => void }) {
 
             <main className="article-main">
               <div className="md" dangerouslySetInnerHTML={{ __html: post.html }} />
+
+              {post.attachments.length > 0 && (
+                <section className="article-attachments" id="attachments">
+                  <div className="att-head mono">
+                    <span>ATTACHMENTS / 附件</span>
+                    <span>{String(post.attachments.length).padStart(2, '0')} FILES</span>
+                  </div>
+                  <div className="attachment-list">
+                    {post.attachments.map((att) => (
+                      <div className="attachment-row" key={att.id}>
+                        <span className="att-type">{att.ext.toUpperCase()}</span>
+                        <div className="attachment-body">
+                          <div className="attachment-name">{att.filename}</div>
+                          <div className="attachment-meta mono">
+                            {attachmentLabel(att.ext)} · {att.sizeText}
+                          </div>
+                        </div>
+                        <button className="btn btn-ghost btn-sm" onClick={() => openAttachment(att)}>
+                          下载
+                          <span aria-hidden="true">↓</span>
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="attachment-note mono">
+                    下载需通过人机验证 · 一次性链接 2 分钟内有效
+                  </div>
+                </section>
+              )}
 
               <div className="article-foot">
                 <div className="article-tags">
@@ -231,6 +339,87 @@ export default function PostPage({ onSearch }: { onSearch: () => void }) {
           )}
         </div>
       </div>
+
+      {attTarget && (
+        <div
+          className="att-modal-mask"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) closeAttachment();
+          }}
+        >
+          <div className="att-modal" role="dialog" aria-modal="true" aria-label="附件下载验证">
+            <div className="att-modal-head">
+              <span className="mono">DOWNLOAD VERIFY / 下载验证</span>
+              <button className="att-close" onClick={closeAttachment} aria-label="关闭">
+                ×
+              </button>
+            </div>
+            <div className="att-modal-body">
+              <div className="att-file-line">
+                <span className="att-type">{attTarget.ext.toUpperCase()}</span>
+                <div>
+                  <div className="attachment-name">{attTarget.filename}</div>
+                  <div className="attachment-meta mono">
+                    {attachmentLabel(attTarget.ext)} · {attTarget.sizeText}
+                  </div>
+                </div>
+              </div>
+
+              {attError && <div className="att-error">{attError}</div>}
+
+              {attLoading ? (
+                <div className="att-loading mono">正在生成验证码…</div>
+              ) : challenge ? (
+                <>
+                  <img
+                    className="att-captcha"
+                    src={challenge.image}
+                    alt="图片验证码"
+                    onClick={() => attTarget && void loadChallenge(attTarget.id)}
+                  />
+                  <div className="att-captcha-row">
+                    <input
+                      className="att-input"
+                      value={attAnswer}
+                      maxLength={8}
+                      placeholder="输入图中字符"
+                      onChange={(e) => setAttAnswer(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') void verifyAndDownload();
+                      }}
+                    />
+                    <button
+                      className="att-refresh"
+                      onClick={() => void loadChallenge(attTarget.id)}
+                      disabled={attBusy}
+                    >
+                      换一张
+                    </button>
+                  </div>
+                  <div className="att-hint mono">点击图片可刷新 · 不区分大小写 · 令牌 2 分钟内有效</div>
+                </>
+              ) : (
+                <button className="att-refresh" onClick={() => void loadChallenge(attTarget.id)}>
+                  重新获取验证码
+                </button>
+              )}
+
+              <div className="att-actions">
+                <button className="btn btn-ghost btn-sm" onClick={closeAttachment} disabled={attBusy}>
+                  取消
+                </button>
+                <button
+                  className="btn btn-primary btn-sm"
+                  onClick={() => void verifyAndDownload()}
+                  disabled={!challenge || attAnswer.trim() === '' || attBusy}
+                >
+                  {attBusy ? '验证中…' : '验证并下载'}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       <Footer />
     </div>

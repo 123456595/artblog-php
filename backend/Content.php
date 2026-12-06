@@ -136,6 +136,7 @@ final class Content
         $detail['prev'] = $prev ? ['slug' => $prev['slug'], 'title' => $prev['title']] : null;
         $detail['next'] = $next ? ['slug' => $next['slug'], 'title' => $next['title']] : null;
         $detail['related'] = array_map([self::class, 'mapPostSummary'], $related);
+        $detail['attachments'] = self::attachmentsForPost((int) $row['id']);
 
         return $detail;
     }
@@ -168,6 +169,7 @@ final class Content
                 return [
                     'id' => (int) $r['id'],
                     'src' => $r['src'],
+                    'preview' => self::mediaPreview($r['src']),
                     'caption' => $r['caption'],
                     'location' => $r['location'],
                     'takenAt' => $r['taken_at'],
@@ -299,6 +301,7 @@ final class Content
             'seoDesc' => $row['seo_desc'],
             'views' => (int) $row['views'],
             'tags' => self::postTagNames((int) $row['id']),
+            'attachments' => self::attachmentsForPost((int) $row['id']),
         ];
     }
 
@@ -377,7 +380,100 @@ final class Content
 
     public static function deletePost(int $id): void
     {
+        self::deleteAttachmentsForPost($id);
+        db()->prepare('DELETE FROM post_tags WHERE post_id = ?')->execute([$id]);
         db()->prepare('DELETE FROM posts WHERE id = ?')->execute([$id]);
+    }
+
+    /* ================================================================
+     * 附件
+     * ============================================================== */
+
+    /** 某篇文章的附件（公开字段，不含真实落盘路径） */
+    public static function attachmentsForPost(int $postId): array
+    {
+        $rows = self::run(
+            'SELECT * FROM post_attachments WHERE post_id = ? ORDER BY id ASC',
+            [$postId]
+        )->fetchAll();
+        return array_map([self::class, 'mapAttachment'], $rows);
+    }
+
+    public static function addAttachment(int $postId, array $row): int
+    {
+        db()->prepare(
+            'INSERT INTO post_attachments (post_id, filename, stored_path, mime, ext, size, created_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?)'
+        )->execute([
+            $postId, $row['filename'], $row['stored_path'], $row['mime'],
+            $row['ext'], (int) $row['size'], date('Y-m-d H:i:s'),
+        ]);
+        return (int) db()->lastInsertId();
+    }
+
+    /** 内部使用：含 stored_path 的原始行 */
+    public static function attachment(int $id): ?array
+    {
+        $row = self::run('SELECT * FROM post_attachments WHERE id = ?', [$id])->fetch();
+        return $row ?: null;
+    }
+
+    public static function deleteAttachment(int $postId, int $attachmentId): void
+    {
+        $row = self::run(
+            'SELECT * FROM post_attachments WHERE id = ? AND post_id = ?',
+            [$attachmentId, $postId]
+        )->fetch();
+        if (!$row) {
+            Http::error(404, '附件不存在');
+        }
+        self::unlinkAttachmentFile((string) $row['stored_path']);
+        db()->prepare('DELETE FROM post_attachments WHERE id = ?')->execute([$attachmentId]);
+    }
+
+    public static function deleteAttachmentsForPost(int $postId): void
+    {
+        $rows = self::run(
+            'SELECT stored_path FROM post_attachments WHERE post_id = ?',
+            [$postId]
+        )->fetchAll();
+        foreach ($rows as $row) {
+            self::unlinkAttachmentFile((string) $row['stored_path']);
+        }
+        db()->prepare('DELETE FROM post_attachments WHERE post_id = ?')->execute([$postId]);
+    }
+
+    private static function unlinkAttachmentFile(string $storedPath): void
+    {
+        $base = realpath(STORAGE_DIR . DIRECTORY_SEPARATOR . 'attachments');
+        $full = realpath(STORAGE_DIR . DIRECTORY_SEPARATOR . $storedPath);
+        if ($base !== false && $full !== false && str_starts_with($full, $base) && is_file($full)) {
+            @unlink($full);
+        }
+    }
+
+    private static function mapAttachment(array $row): array
+    {
+        return [
+            'id' => (int) $row['id'],
+            'filename' => $row['filename'],
+            'ext' => $row['ext'],
+            'mime' => $row['mime'],
+            'size' => (int) $row['size'],
+            'sizeText' => self::formatSize((int) $row['size']),
+            'createdAt' => $row['created_at'],
+        ];
+    }
+
+    private static function formatSize(int $bytes): string
+    {
+        if ($bytes >= 1024 * 1024) {
+            return round($bytes / 1024 / 1024, 2) . ' MB';
+        }
+        if ($bytes >= 1024) {
+            return round($bytes / 1024, 1) . ' KB';
+        }
+        return $bytes . ' B';
     }
 
     /**
@@ -428,6 +524,7 @@ final class Content
                             ->execute([$now, $id]);
                         break;
                     case 'delete':
+                        self::deleteAttachmentsForPost($id);
                         $pdo->prepare('DELETE FROM post_tags WHERE post_id = ?')->execute([$id]);
                         $pdo->prepare('DELETE FROM posts WHERE id = ?')->execute([$id]);
                         break;
@@ -548,6 +645,7 @@ final class Content
                 return [
                     'id' => (int) $r['id'],
                     'src' => $r['src'],
+                    'preview' => self::mediaPreview($r['src']),
                     'caption' => $r['caption'],
                     'location' => $r['location'],
                     'takenAt' => $r['taken_at'],
@@ -660,6 +758,7 @@ final class Content
     private const SETTING_KEYS = [
         'name', 'role', 'status', 'intro', 'bio', 'avatar', 'since',
         'location', 'email', 'socials', 'footerNote', 'newsletterNote',
+        'attachmentVerify',
     ];
 
     public static function settings(): array
@@ -716,6 +815,7 @@ final class Content
                 return [
                     'id' => (int) $r['id'],
                     'path' => $r['path'],
+                    'preview' => $r['preview'] ?? null,
                     'filename' => $r['filename'],
                     'width' => $r['width'] === null ? null : (int) $r['width'],
                     'height' => $r['height'] === null ? null : (int) $r['height'],
@@ -730,10 +830,10 @@ final class Content
     public static function addMedia(array $row): int
     {
         db()->prepare(
-            'INSERT INTO media (path, filename, width, height, size, mime, created_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?)'
+            'INSERT INTO media (path, preview, filename, width, height, size, mime, created_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
         )->execute([
-            $row['path'], $row['filename'], $row['width'], $row['height'],
+            $row['path'], $row['preview'] ?? null, $row['filename'], $row['width'], $row['height'],
             $row['size'], $row['mime'], date('Y-m-d H:i:s'),
         ]);
         return (int) db()->lastInsertId();
@@ -746,18 +846,22 @@ final class Content
             return;
         }
         $path = (string) $row['path'];
-        if (str_starts_with($path, '/uploads/')) {
-            $full = realpath(PUBLIC_DIR . $path);
-            $uploads = realpath(UPLOAD_DIR);
-            if ($full !== false && $uploads !== false && str_starts_with($full, $uploads)) {
-                @unlink($full);
-                $thumb = preg_replace('/\.[a-z]+$/i', '', $full) . '_480w.webp';
-                if (is_file($thumb)) {
-                    @unlink($thumb);
-                }
-            }
-        }
+        self::unlinkUploadFile($path);
+        self::unlinkUploadFile((string) preg_replace('/\.[a-z]+$/i', '', $path) . '_480w.webp');
+        self::unlinkUploadFile($row['preview'] ?? null);
         db()->prepare('DELETE FROM media WHERE id = ?')->execute([$id]);
+    }
+
+    private static function unlinkUploadFile(?string $path): void
+    {
+        if ($path === null || $path === '' || !str_starts_with($path, '/uploads/')) {
+            return;
+        }
+        $full = realpath(PUBLIC_DIR . $path);
+        $uploads = realpath(UPLOAD_DIR);
+        if ($full !== false && $uploads !== false && str_starts_with($full, $uploads)) {
+            @unlink($full);
+        }
     }
 
     public static function stats(): array
@@ -845,6 +949,23 @@ final class Content
         }
     }
 
+    /** 媒体预览图缓存（当前请求内），旧媒体没有 preview 时返回 null 由前端回退原图 */
+    private static array $mediaPreviewCache = [];
+
+    private static function mediaPreview(?string $path): ?string
+    {
+        if ($path === null || $path === '') {
+            return null;
+        }
+        if (array_key_exists($path, self::$mediaPreviewCache)) {
+            return self::$mediaPreviewCache[$path];
+        }
+        $row = self::run('SELECT preview FROM media WHERE path = ? LIMIT 1', [$path])->fetch();
+        $preview = ($row && !empty($row['preview'])) ? (string) $row['preview'] : null;
+        self::$mediaPreviewCache[$path] = $preview;
+        return $preview;
+    }
+
     private static function mapPostSummary(array $row): array
     {
         return [
@@ -854,6 +975,7 @@ final class Content
             'subtitle' => $row['subtitle'],
             'excerpt' => $row['excerpt'],
             'cover' => $row['cover'],
+            'coverPreview' => self::mediaPreview($row['cover'] ?? null),
             'featured' => (bool) $row['featured'],
             'publishedAt' => $row['published_at'],
             'readingTime' => Markdown::render((string) $row['content_md'])['readingTime'],
@@ -877,6 +999,7 @@ final class Content
             'title' => $row['title'],
             'subtitle' => $row['subtitle'],
             'cover' => $row['cover'],
+            'coverPreview' => self::mediaPreview($row['cover'] ?? null),
             'descriptionHtml' => $descHtml,
             'link' => $row['link'],
             'linkLabel' => $row['link_label'],

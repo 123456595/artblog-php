@@ -62,6 +62,12 @@ export default function PostEditor() {
   const [picking, setPicking] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [confirmDel, setConfirmDel] = useState(false);
+  const [attachments, setAttachments] = useState<AdminPost['attachments']>([]);
+  const [attUploading, setAttUploading] = useState(false);
+  const [attError, setAttError] = useState('');
+  const [attDelete, setAttDelete] = useState<AdminPost['attachments'][number] | null>(null);
+  const [attDeleting, setAttDeleting] = useState(false);
+  const attFileRef = useRef<HTMLInputElement>(null);
   const previewTimer = useRef<number | null>(null);
   const loadedTags = useRef<AdminPost['tags']>([]);
 
@@ -85,6 +91,7 @@ export default function PostEditor() {
           seoDesc: p.seoDesc ?? '',
           tags: p.tags.map((t) => t.name).join(', '),
         });
+        setAttachments(p.attachments ?? []);
         setLoaded(true);
       })
       .catch((err: unknown) => {
@@ -182,6 +189,44 @@ export default function PostEditor() {
     } catch (err) {
       if (!guard(err)) setError('删除失败');
       setDeleting(false);
+    }
+  };
+
+  const onAttachFiles = async (files: FileList | null) => {
+    if (!files || files.length === 0 || isNew) return;
+    setAttUploading(true);
+    setAttError('');
+    try {
+      for (const file of Array.from(files)) {
+        const res = await api.uploadAttachment<AdminPost['attachments'][number]>(
+          Number(id),
+          file,
+        );
+        setAttachments((list) => [...list, res]);
+      }
+    } catch (err) {
+      if (err instanceof ApiError) {
+        if (!guard(err)) setAttError(err.message);
+      } else {
+        setAttError('附件上传失败');
+      }
+    } finally {
+      setAttUploading(false);
+      if (attFileRef.current) attFileRef.current.value = '';
+    }
+  };
+
+  const onDeleteAttachment = async () => {
+    if (!attDelete || isNew) return;
+    setAttDeleting(true);
+    try {
+      await api.del(`/admin/posts/${id}/attachments/${attDelete.id}`);
+      setAttachments((list) => list.filter((a) => a.id !== attDelete.id));
+      setAttDelete(null);
+    } catch (err) {
+      if (!guard(err)) setAttError('附件删除失败');
+    } finally {
+      setAttDeleting(false);
     }
   };
 
@@ -388,6 +433,68 @@ export default function PostEditor() {
           <div className="panel">
             <div className="panel-head">
               <div className="panel-title">
+                <b>FILES</b>附件
+              </div>
+              {!isNew && (
+                <button
+                  className="btn btn-ghost btn-sm"
+                  onClick={() => attFileRef.current?.click()}
+                  disabled={attUploading}
+                >
+                  <Icon name="upload" size={12} />
+                  {attUploading ? '上传中…' : '上传附件'}
+                </button>
+              )}
+            </div>
+            <div className="panel-body" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              {isNew ? (
+                <div className="field-hint">先保存文章，之后即可上传 docx / xlsx / pdf 附件。</div>
+              ) : (
+                <>
+                  {attError && <Notice kind="err">{attError}</Notice>}
+                  {attachments.length === 0 ? (
+                    <div className="field-hint">暂无附件。</div>
+                  ) : (
+                    <div className="att-admin-list">
+                      {attachments.map((att) => (
+                        <div className="att-admin-row" key={att.id}>
+                          <span className="att-badge">{att.ext.toUpperCase()}</span>
+                          <div className="att-admin-main">
+                            <div className="att-admin-name" title={att.filename}>
+                              {att.filename}
+                            </div>
+                            <div className="att-admin-meta mono">{att.sizeText}</div>
+                          </div>
+                          <button
+                            className="icon-btn"
+                            title="删除附件"
+                            onClick={() => setAttDelete(att)}
+                          >
+                            <Icon name="trash" size={13} />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  <input
+                    ref={attFileRef}
+                    type="file"
+                    accept=".docx,.xlsx,.pdf,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                    multiple
+                    hidden
+                    onChange={(e) => void onAttachFiles(e.target.files)}
+                  />
+                  <div className="field-hint">
+                    支持 docx / xlsx / pdf，单个最大 20MB。访客下载前需通过后台设置的验证。
+                  </div>
+                </>
+              )}
+            </div>
+          </div>
+
+          <div className="panel">
+            <div className="panel-head">
+              <div className="panel-title">
                 <b>SEO</b>搜索优化
               </div>
             </div>
@@ -428,6 +535,15 @@ export default function PostEditor() {
           busy={deleting}
           onCancel={() => setConfirmDel(false)}
           onConfirm={onDelete}
+        />
+      )}
+      {attDelete && (
+        <ConfirmModal
+          title="删除附件"
+          text={`确定删除「${attDelete.filename}」吗？服务器上的附件文件也会被移除。`}
+          busy={attDeleting}
+          onCancel={() => setAttDelete(null)}
+          onConfirm={onDeleteAttachment}
         />
       )}
     </div>

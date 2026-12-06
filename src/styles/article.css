@@ -70,6 +70,7 @@
   color: var(--line);
 }
 .article-cover {
+  position: relative;
   margin: clamp(28px, 4vw, 48px) auto 0;
   max-width: 1080px;
   border: 1px solid var(--line);
@@ -363,6 +364,215 @@
   text-transform: uppercase;
   color: var(--muted);
   text-align: center;
+}
+
+/* ---------- 附件 ---------- */
+.article-attachments {
+  margin-top: clamp(36px, 5vw, 56px);
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+}
+.att-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+  font-size: 9px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.attachment-list {
+  display: flex;
+  flex-direction: column;
+}
+.attachment-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+.att-type {
+  flex: none;
+  min-width: 44px;
+  padding: 3px 6px;
+  border: 1px solid rgba(47, 91, 255, 0.35);
+  border-radius: var(--radius);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-family: var(--font-mono);
+  font-size: 8.5px;
+  letter-spacing: 0.12em;
+  text-align: center;
+}
+.attachment-body {
+  flex: 1;
+  min-width: 0;
+}
+.attachment-name {
+  font-size: 13.5px;
+  font-weight: 600;
+  word-break: break-word;
+}
+.attachment-meta {
+  margin-top: 3px;
+  font-size: 9px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted-2);
+}
+.attachment-note {
+  margin-top: 14px;
+  font-size: 9px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted-2);
+}
+.attachment-row .btn {
+  flex: none;
+}
+
+/* 附件下载验证弹窗 */
+.att-modal-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(11, 11, 11, 0.42);
+}
+.att-modal {
+  width: 100%;
+  max-width: 400px;
+  background: var(--paper);
+  border: 1px solid var(--ink);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-tile);
+}
+.att-modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--line);
+  font-size: 9px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.att-close {
+  border: 0;
+  background: none;
+  padding: 0;
+  font-size: 20px;
+  line-height: 1;
+  color: var(--muted);
+  cursor: pointer;
+}
+.att-close:hover {
+  color: var(--ink);
+}
+.att-modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px;
+}
+.att-file-line {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.att-captcha {
+  display: block;
+  align-self: center;
+  width: 100%;
+  max-width: 240px;
+  height: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--paper-2);
+  cursor: pointer;
+}
+.att-captcha-row {
+  display: flex;
+  gap: 8px;
+}
+.att-input {
+  flex: 1;
+  min-width: 0;
+  padding: 9px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--paper-3);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+.att-input:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+.att-refresh {
+  flex: none;
+  height: 38px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--paper-3);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+  cursor: pointer;
+}
+.att-refresh:hover {
+  border-color: var(--ink);
+  color: var(--ink);
+}
+.att-hint {
+  font-size: 8.5px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted-2);
+}
+.att-error {
+  padding: 8px 10px;
+  border: 1px solid rgba(179, 38, 30, 0.35);
+  border-left: 3px solid #b3261e;
+  border-radius: var(--radius);
+  background: rgba(179, 38, 30, 0.05);
+  font-size: 12px;
+  color: #8c1d18;
+}
+.att-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  padding-top: 4px;
+}
+.att-loading {
+  color: var(--muted-2);
+}
+
+@media (max-width: 520px) {
+  .attachment-row {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .attachment-row .btn {
+    margin-left: auto;
+  }
+  .att-modal {
+    max-width: none;
+  }
 }
 
 /* ---------- 文末 ---------- */
@@ -700,6 +910,7 @@
   border-bottom: 1px solid var(--line);
 }
 .work-hero .cover {
+  position: relative;
   margin-top: 32px;
   border: 1px solid var(--line);
   border-radius: 10px;

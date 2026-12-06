@@ -200,6 +200,12 @@ final class Seo
         $tagStmt->execute([(int) $post['id']]);
         $tags = $tagStmt->fetchAll();
 
+        $attStmt = db()->prepare(
+            'SELECT filename, ext, size FROM post_attachments WHERE post_id = ? ORDER BY id ASC'
+        );
+        $attStmt->execute([(int) $post['id']]);
+        $attachments = $attStmt->fetchAll();
+
         $render = Markdown::render((string) $post['content_md']);
         $name = Content::settings()['name'] ?? APP_NAME;
         $date = self::dateText($post['published_at']);
@@ -229,6 +235,20 @@ final class Seo
             ? '<p class="article-subtitle">' . e($post['subtitle']) . '</p>'
             : '';
 
+        $attachmentsBlock = '';
+        if ($attachments !== []) {
+            $items = '';
+            foreach ($attachments as $att) {
+                $items .= '<li><span class="att-type">' . e(strtoupper((string) $att['ext']))
+                    . '</span><span class="att-name">' . e((string) $att['filename'])
+                    . '</span><span class="att-size">' . e(self::fileSize((int) $att['size']))
+                    . '</span></li>';
+            }
+            $attachmentsBlock = '<section class="article-attachments"><div class="att-head mono">'
+                . 'ATTACHMENTS / 附件 · ' . count($attachments) . ' FILES</div>'
+                . '<ul class="attachment-list">' . $items . '</ul></section>';
+        }
+
         return '<div class="page" id="main">'
             . '<div class="shell"><div class="article-wrap"><header class="article-head">'
             . '<div class="article-crumb mono"><a href="/writing">WRITING</a><span>/</span>'
@@ -244,6 +264,7 @@ final class Seo
             . '</header>'
             . '<div class="article-layout" style="grid-template-columns:minmax(0,1fr)">'
             . '<main class="article-main"><div class="md">' . $render['html'] . '</div>'
+            . $attachmentsBlock
             . '<div class="article-foot"><div class="article-tags">' . $footTags . '</div></div>'
             . '</main></div></div></div></div>';
     }
@@ -324,6 +345,17 @@ final class Seo
             . '<div class="head-meta"><span><b>' . count($data['years']) . '</b> YEARS</span>'
             . '<span>' . e($name) . '</span></div></div>'
             . $blocks . '</div></div>';
+    }
+
+    private static function fileSize(int $bytes): string
+    {
+        if ($bytes >= 1024 * 1024) {
+            return round($bytes / 1024 / 1024, 2) . ' MB';
+        }
+        if ($bytes >= 1024) {
+            return round($bytes / 1024, 1) . ' KB';
+        }
+        return $bytes . ' B';
     }
 
     private static function dateText(?string $value): string
